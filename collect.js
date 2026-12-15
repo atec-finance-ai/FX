@@ -60,6 +60,11 @@ dumpBoard()
     parsed.history = history;
     parsed.spanReady = true;
     parsed.spanPending = 0;
+    var prev = {};
+    try {
+      prev = JSON.parse(fs.readFileSync(path.join(root, "rates.json"), "utf8"));
+    } catch (error) {}
+    parsed.recent = shinhan.pushRecent(prev.recent, parsed, 30);
     fs.writeFileSync(path.join(root, "rates.json"), JSON.stringify(parsed));
     fs.writeFileSync(
       path.join(root, "history.json"),

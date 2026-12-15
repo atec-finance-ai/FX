@@ -12,6 +12,8 @@ var rateCache = null;
 var ratePending = null;
 var RATE_CACHE_MS = 20000;
 var parseShinhan = require("./shinhan").parseShinhan;
+var pushRecent = require("./shinhan").pushRecent;
+var recentRounds = [];
 
 function loadShinhan() {
   if (rateCache && Date.now() - rateCache.fetchedAt < RATE_CACHE_MS) {
@@ -65,6 +67,8 @@ function loadShinhan() {
       parsed.fetchedAt = Date.now();
       var status = span.status();
       parsed.history = span.upsert(parsed);
+      recentRounds = pushRecent(recentRounds, parsed, 30);
+      parsed.recent = recentRounds;
       parsed.spanReady = status.ready;
       parsed.spanPending = status.pending;
       if (status.error) parsed.spanError = status.error;

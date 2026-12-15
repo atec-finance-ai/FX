@@ -27,4 +27,19 @@ function parseShinhan(html) {
   return { rates: rates, round: round, postedAt: postedAt };
 }
 
-module.exports = { BOARD: BOARD, parseShinhan: parseShinhan };
+// 최근 회차 기록: 새 회차를 맨 앞에 넣고 최대 keep개만 남깁니다.
+function pushRecent(list, sample, keep) {
+  var out = Array.isArray(list) ? list.slice() : [];
+  if (!sample || !sample.round || !sample.postedAt) return out;
+  var key = sample.postedAt.slice(0, 10) + "#" + sample.round;
+  out = out.filter(function (r) {
+    return r && r.postedAt && r.postedAt.slice(0, 10) + "#" + r.round !== key;
+  });
+  out.unshift({ round: sample.round, postedAt: sample.postedAt, rates: sample.rates });
+  out.sort(function (a, b) {
+    return a.postedAt < b.postedAt ? 1 : a.postedAt > b.postedAt ? -1 : 0;
+  });
+  return out.slice(0, keep || 30);
+}
+
+module.exports = { BOARD: BOARD, parseShinhan: parseShinhan, pushRecent: pushRecent };
