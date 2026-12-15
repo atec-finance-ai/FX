@@ -272,8 +272,24 @@
         border-radius: 99px;
         vertical-align: -0.05em;
       }
-      .legend .usd i { background: #222; }
-      .legend .eur i { background: #e1063a; }
+      .legend[hidden] { display: none; }
+      .legend i.usd { background: #222; }
+      .legend i.eur { background: #e1063a; }
+      .legend i + i { margin-left: -0.15rem; }
+      .line-btn {
+        border: 1px solid #d5d5d5;
+        background: #fff;
+        color: #222;
+        border-radius: 999px;
+        padding: 0.3rem 0.75rem;
+        font: inherit;
+        font-size: 0.84rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .line-btn:hover { border-color: #111; }
+      .line-btn.is-on { background: #111; border-color: #111; color: #fff; }
+      .line-btn.is-on i.usd { box-shadow: 0 0 0 1.5px #fff; }
         min-height: 1.1rem;
         color: var(--muted);
         font-size: 0.8rem;
@@ -600,7 +616,11 @@
         </div>
         <div class="chart-wrap">
           <p id="hoverTip">최근 1년</p>
-          <p class="legend" id="chartLegend"><span class="usd"><i></i>달러</span><span class="eur"><i></i>유로</span></p>
+          <div class="legend" id="chartLegend" role="group" aria-label="차트 통화">
+            <button type="button" class="line-btn" data-line="both"><i class="usd"></i><i class="eur"></i>둘 다</button>
+            <button type="button" class="line-btn" data-line="USD"><i class="usd"></i>달러</button>
+            <button type="button" class="line-btn" data-line="EUR"><i class="eur"></i>유로</button>
+          </div>
           <svg id="chart" role="img" aria-label="1년 3개월 신한은행 고시 매매기준율"></svg>
           <div class="chart-label"><span id="chartStart"></span><span id="chartEnd"></span></div>
         </div>
@@ -647,6 +667,7 @@
         spanPending: 0,
         spanError: "",
         rangeMonths: [3, 12, 15].includes(saved.rangeMonths) ? saved.rangeMonths : 12,
+        chartLine: ["both", "USD", "EUR"].includes(saved.chartLine) ? saved.chartLine : "both",
         delaySec: 900,
         error: "",
         nextPollAt: 0,
@@ -712,6 +733,7 @@
             prevRates: state.prevRates,
             sound: state.sound,
             rangeMonths: state.rangeMonths,
+            chartLine: state.chartLine,
             ticks,
           })
         );
@@ -844,15 +866,20 @@
 
       function renderChart() {
         paintRanges();
-        const dual = state.focus === "USD" || state.focus === "EUR";
-        const points = dual ? pairedPoints() : chartPoints(state.focus);
+        const major = state.focus === "USD" || state.focus === "EUR";
+        const dual = major && state.chartLine === "both";
+        const lineId = major && !dual ? state.chartLine : state.focus;
+        const points = dual ? pairedPoints() : chartPoints(lineId);
         const svg = els.chart;
         const width = Math.max(320, svg.clientWidth || 640);
         const height = 220;
         svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
         const label = rangeLabel(state.rangeMonths);
         svg.setAttribute("aria-label", `${label} 신한은행 고시 매매기준율`);
-        els.chartLegend.hidden = !dual;
+        els.chartLegend.hidden = !major;
+        els.chartLegend.querySelectorAll("[data-line]").forEach((button) => {
+          button.classList.toggle("is-on", button.dataset.line === state.chartLine);
+        });
         if (points.length < 2) {
           svg.innerHTML = "";
           els.chartStart.textContent = "";
@@ -889,7 +916,7 @@
             <circle cx="${last.x}" cy="${yOf(last[key])}" r="3.5" fill="${color}"></circle>`;
         };
         const singleUp = !dual && coords[coords.length - 1].value >= coords[0].value;
-        const singleStroke = singleUp ? "#e10600" : "#1a56c4";
+        const singleStroke = major ? (lineId === "USD" ? "#222" : "#e1063a") : singleUp ? "#e10600" : "#1a56c4";
         svg.innerHTML = dual
           ? `${lineFor("usd", "#222")}${lineFor("eur", "#e1063a")}
             <text x="${pad.l}" y="12" fill="#666" font-size="11">${money(max)}</text>
@@ -904,7 +931,7 @@
         els.hoverTip.textContent = state.spanReady
           ? dual
             ? `달러 · 유로 · ${label} · 선 위에 올리면 그날 매매기준율`
-            : `${pairOf(state.focus).code} · ${label} · 선 위에 올리면 그날 매매기준율`
+            : `${pairOf(lineId).code} · ${label} · 선 위에 올리면 그날 매매기준율`
           : `${label} 고시를 불러오는 중입니다. ${state.spanPending}일 남음`;
         paintRanges();
       }
@@ -1145,6 +1172,14 @@
       document.getElementById("boards").addEventListener("click", (event) => {
         const button = event.target.closest("[data-pair]");
         if (button) selectPair(button.dataset.pair);
+      });
+
+      els.chartLegend.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-line]");
+        if (!button) return;
+        state.chartLine = button.dataset.line;
+        persist();
+        renderChart();
       });
 
       els.rangeRow.addEventListener("click", (event) => {
