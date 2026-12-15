@@ -617,9 +617,12 @@
       const STORE = "fx-watch-v1";
       const POLL_MS = 60_000;
       // GitHub Pages 등 서버가 없는 주소에서는 자동 수집된 rates.json / history.json을 읽습니다.
-      const STATIC_SITE = location.hostname.endsWith(".github.io");
-      const RATES_URL = STATIC_SITE ? "rates.json" : "/rates";
-      const HISTORY_URL = STATIC_SITE ? "history.json" : "/history";
+      // 파일을 바로 열었을 때(file://)는 GitHub 사이트에 올라간 최신 데이터를 읽습니다.
+      const FILE_OPEN = location.protocol === "file:";
+      const STATIC_SITE = FILE_OPEN || location.hostname.endsWith(".github.io");
+      const DATA_BASE = FILE_OPEN ? "https://atec-finance-ai.github.io/fx-alert/" : "";
+      const RATES_URL = STATIC_SITE ? DATA_BASE + "rates.json" : "/rates";
+      const HISTORY_URL = STATIC_SITE ? DATA_BASE + "history.json" : "/history";
 
       const PAIRS = [
         { id: "USD", code: "USD/KRW", name: "미국 달러", per: "1달러" },
