@@ -514,6 +514,7 @@
         </div>
         <div class="top-actions">
           <p class="pill" id="sessionPill"><span class="dot" id="sessionDot"></span><span id="sessionText">신한은행 고시 연결 중</span></p>
+          <button type="button" class="btn" id="refreshBtn" title="신한은행 고시환율을 지금 다시 읽습니다">최신화</button>
           <button type="button" class="btn" id="notifyBtn">알림 허용</button>
         </div>
       </header>
@@ -655,6 +656,7 @@
         sessionDot: document.getElementById("sessionDot"),
         sessionText: document.getElementById("sessionText"),
         notifyBtn: document.getElementById("notifyBtn"),
+        refreshBtn: document.getElementById("refreshBtn"),
         usdRate: document.getElementById("usdRate"),
         eurRate: document.getElementById("eurRate"),
         usdDelta: document.getElementById("usdDelta"),
@@ -1284,6 +1286,20 @@
       watchSpan();
       poll();
       setInterval(poll, POLL_MS);
+
+      els.refreshBtn.addEventListener("click", async () => {
+        if (els.refreshBtn.disabled) return;
+        const before = state.live?.round;
+        els.refreshBtn.disabled = true;
+        els.refreshBtn.textContent = "확인 중…";
+        await poll();
+        const after = state.live?.round;
+        els.refreshBtn.textContent = state.error ? "다시 시도" : after && after !== before ? `${after}회차 반영` : "이미 최신";
+        setTimeout(() => {
+          els.refreshBtn.disabled = false;
+          els.refreshBtn.textContent = "최신화";
+        }, 1500);
+      });
       window.addEventListener("resize", renderChart);
     </script>
   </body>
