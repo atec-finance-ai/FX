@@ -76,40 +76,6 @@
         color: #444;
         font-size: 0.82rem;
       }
-      .pill-btn { cursor: pointer; font: inherit; font-size: 0.82rem; }
-      .pill-btn:hover, .pill-btn[aria-expanded="true"] { border-color: var(--ink); color: var(--ink); }
-      .pill-btn .caret { font-size: 0.7rem; color: var(--faint); transition: transform 0.15s; }
-      .pill-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
-      .rounds-wrap { position: relative; }
-      .rounds-panel {
-        position: absolute;
-        right: 0;
-        top: calc(100% + 0.45rem);
-        z-index: 30;
-        width: min(560px, calc(100vw - 2rem));
-        background: #fff;
-        border: 1px solid var(--line-strong);
-        border-radius: 12px;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-        padding: 0.85rem 0.9rem 0.7rem;
-      }
-      .rounds-panel[hidden] { display: none; }
-      .rounds-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
-      .rounds-head strong { font-size: 0.95rem; color: var(--ink); }
-      .rounds-head span { font-size: 0.75rem; color: var(--muted); }
-      .rounds-scroll { overflow-x: auto; }
-      .rounds-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-      .rounds-table th { text-align: right; font-weight: 600; color: var(--muted); padding: 0.35rem 0.45rem; border-bottom: 1px solid var(--line-strong); }
-      .rounds-table td { text-align: right; padding: 0.4rem 0.45rem; border-bottom: 1px solid var(--line); color: var(--text); }
-      .rounds-table th:first-child, .rounds-table td:first-child,
-      .rounds-table th:nth-child(2), .rounds-table td:nth-child(2) { text-align: left; }
-      .rounds-table tr.latest td { font-weight: 700; color: var(--ink); background: #fff5f7; }
-      .rounds-table .chg { display: block; font-size: 0.7rem; font-weight: 500; }
-      .rounds-table .chg.up { color: var(--up); }
-      .rounds-table .chg.down { color: var(--down); }
-      .rounds-table .chg.flat { color: var(--faint); }
-      .rounds-note { margin: 0.5rem 0 0; font-size: 0.72rem; color: var(--faint); }
-      @media (max-width: 560px) { .rounds-panel { right: auto; left: 0; } }
       .dot {
         width: 0.45rem;
         height: 0.45rem;
@@ -547,17 +513,7 @@
           <span class="brand-tool">환율 감시</span>
         </div>
         <div class="top-actions">
-          <div class="rounds-wrap">
-            <button type="button" class="pill pill-btn" id="sessionPill" aria-expanded="false" aria-controls="roundsPanel" title="최근 10회차 보기"><span class="dot" id="sessionDot"></span><span id="sessionText">신한은행 고시 연결 중</span><span class="caret" aria-hidden="true">▾</span></button>
-            <div class="rounds-panel" id="roundsPanel" hidden>
-              <div class="rounds-head">
-                <strong>최근 10회차</strong>
-                <span>신한은행 고시 매매기준율 · 원</span>
-              </div>
-              <div class="rounds-scroll"><table class="rounds-table" id="roundsTable"></table></div>
-              <p class="rounds-note" id="roundsNote"></p>
-            </div>
-          </div>
+          <p class="pill" id="sessionPill"><span class="dot" id="sessionDot"></span><span id="sessionText">신한은행 고시 연결 중</span></p>
           <button type="button" class="btn" id="notifyBtn">알림 허용</button>
         </div>
       </header>
@@ -698,10 +654,6 @@
       const els = {
         sessionDot: document.getElementById("sessionDot"),
         sessionText: document.getElementById("sessionText"),
-        sessionPill: document.getElementById("sessionPill"),
-        roundsPanel: document.getElementById("roundsPanel"),
-        roundsTable: document.getElementById("roundsTable"),
-        roundsNote: document.getElementById("roundsNote"),
         notifyBtn: document.getElementById("notifyBtn"),
         usdRate: document.getElementById("usdRate"),
         eurRate: document.getElementById("eurRate"),
@@ -1015,7 +967,6 @@
         renderChart();
         renderAlerts();
         paintSession();
-        renderRounds();
       }
 
       function paintSession() {
@@ -1028,78 +979,6 @@
           ? `신한은행 ${state.live.round}회차`
           : "신한은행 고시";
       }
-
-      const ROUND_COLS = [
-        ["USD", "달러"],
-        ["EUR", "유로"],
-        ["JPY", "엔(100)"],
-        ["CNY", "위안"],
-        ["GBP", "파운드"],
-      ];
-
-      function roundRows() {
-        const list = (state.live?.recent || []).slice();
-        if (state.live?.round && !list.some((r) => String(r.round) === String(state.live.round) && r.postedAt === state.live.postedAt)) {
-          list.unshift({ round: state.live.round, postedAt: state.live.postedAt, rates: state.live.rates });
-        }
-        return list.slice(0, 11);
-      }
-
-      function renderRounds() {
-        if (els.roundsPanel.hidden) return;
-        const rows = roundRows();
-        if (!rows.length) {
-          els.roundsTable.innerHTML = "";
-          els.roundsNote.textContent = "아직 모인 회차가 없습니다. 잠시 뒤 다시 열어 보세요.";
-          return;
-        }
-        const fmt = (n) => (n == null ? "-" : Number(n).toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-        const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-        const when = (iso) => {
-          if (!iso) return "-";
-          const t = iso.slice(11, 19);
-          return iso.slice(0, 10) === today ? t : iso.slice(5, 10).replace("-", ".") + " " + t;
-        };
-        const head = "<tr><th>회차</th><th>고시 시각</th>" + ROUND_COLS.map(([, n]) => "<th>" + n + "</th>").join("") + "</tr>";
-        const body = rows.slice(0, 10).map((row, i) => {
-          const older = rows[i + 1];
-          const cells = ROUND_COLS.map(([code]) => {
-            const v = row.rates?.[code];
-            const p = older?.rates?.[code];
-            let chg = "";
-            if (v != null && p != null) {
-              const d = Math.round((v - p) * 100) / 100;
-              const cls = d > 0 ? "up" : d < 0 ? "down" : "flat";
-              const txt = d > 0 ? "▲" + fmt(d) : d < 0 ? "▼" + fmt(-d) : "-";
-              chg = '<span class="chg ' + cls + '">' + txt + "</span>";
-            }
-            return "<td>" + fmt(v) + chg + "</td>";
-          }).join("");
-          return '<tr class="' + (i === 0 ? "latest" : "") + '"><td>' + escapeHtml(row.round) + "회차</td><td>" + escapeHtml(when(row.postedAt)) + "</td>" + cells + "</tr>";
-        }).join("");
-        els.roundsTable.innerHTML = "<thead>" + head + "</thead><tbody>" + body + "</tbody>";
-        els.roundsNote.textContent =
-          "▲▼는 바로 아래 회차 대비입니다. " +
-          (STATIC_SITE ? "약 1~2분마다 수집해서 중간 회차가 빠질 수 있습니다." : "이 화면을 연 뒤 받은 회차부터 쌓입니다.");
-      }
-
-      function toggleRounds(force) {
-        const open = typeof force === "boolean" ? force : els.roundsPanel.hidden;
-        els.roundsPanel.hidden = !open;
-        els.sessionPill.setAttribute("aria-expanded", String(open));
-        if (open) renderRounds();
-      }
-
-      els.sessionPill.addEventListener("click", (event) => {
-        event.stopPropagation();
-        toggleRounds();
-      });
-      document.addEventListener("click", (event) => {
-        if (!els.roundsPanel.hidden && !event.target.closest(".rounds-wrap")) toggleRounds(false);
-      });
-      document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && !els.roundsPanel.hidden) toggleRounds(false);
-      });
 
       function escapeHtml(value) {
         return String(value).replace(/[&<>"']/g, (char) => ({
@@ -1138,7 +1017,6 @@
             round: data.round,
             postedAt: data.postedAt,
             fetchedAt: data.fetchedAt || Date.now(),
-            recent: Array.isArray(data.recent) ? data.recent : [],
           };
           state.ticks.push({ at: Date.now(), rates: nowRates });
           state.ticks = state.ticks.slice(-240);
