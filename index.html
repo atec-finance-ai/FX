@@ -641,7 +641,7 @@
       // 파일을 바로 열었을 때(file://)는 GitHub 사이트에 올라간 최신 데이터를 읽습니다.
       const FILE_OPEN = location.protocol === "file:";
       const STATIC_SITE = FILE_OPEN || location.hostname.endsWith(".github.io");
-      const DATA_BASE = FILE_OPEN ? "https://atec-finance-ai.github.io/fx-alert/" : "";
+      const DATA_BASE = FILE_OPEN ? "https://atec-finance-ai.github.io/fxalert/" : "";
       const RATES_URL = STATIC_SITE ? DATA_BASE + "rates.json" : "/rates";
       const HISTORY_URL = STATIC_SITE ? DATA_BASE + "history.json" : "/history";
 
