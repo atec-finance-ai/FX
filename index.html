@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>환율 감시</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1220'/%3E%3Cpath d='M7 20.5 13 11l5 6 7-9' fill='none' stroke='%230ea5a0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --ink: #111111;
+        --panel: #ffffff;
+        --line: #e6e6e6;
+        --line-strong: #d5d5d5;
+        --text: #222222;
+        --muted: #666666;
+        --faint: #8a8a8a;
+        --accent: #e1063a;
+        --up: #e10600;
+        --down: #1a56c4;
+        --warm: #e1063a;
+        --font: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif;
+        --display: Syne, "Pretendard Variable", sans-serif;
+        --max: 1120px;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        font-family: var(--font);
+        color: var(--text);
+        word-break: keep-all;
+        background: #fff;
+        line-height: 1.45;
+      }
+      button, input, select { font: inherit; color: inherit; }
+      button { cursor: pointer; }
+      button:focus-visible, input:focus-visible, select:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .wrap {
+        width: min(var(--max), calc(100% - 2.5rem));
+        margin: 0 auto;
+      }
+
+      header.top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.05rem 0 0.85rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand { display: flex; align-items: center; gap: 0.75rem; color: inherit; text-decoration: none; }
+      .atec-logo { height: 28px; width: auto; display: block; }
+      .brand-divider { width: 1px; height: 1rem; background: #ccc; }
+      .brand-tool { color: #333; font-size: 0.95rem; font-weight: 600; }
+      .top-actions { display: flex; align-items: center; gap: 0.55rem; }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        border: 1px solid var(--line-strong);
+        background: #fff;
+        border-radius: 999px;
+        padding: 0.35rem 0.7rem;
+        color: #444;
+        font-size: 0.82rem;
+      }
+      .dot {
+        width: 0.45rem;
+        height: 0.45rem;
+        border-radius: 50%;
+        background: var(--faint);
+      }
+      .dot.on { background: var(--accent); box-shadow: 0 0 0 4px rgba(225, 6, 58, 0.12); }
+      .dot.off { background: var(--warm); }
+
+      .btn {
+        border: 1px solid var(--line-strong);
+        background: #fff;
+        border-radius: 999px;
+        padding: 0.45rem 0.85rem;
+        color: #222;
+      }
+      .btn:hover { background: #f4f4f4; }
+      .btn.primary {
+        border-color: transparent;
+        background: var(--accent);
+        color: #fff;
+        font-weight: 650;
+      }
+      .btn.primary:hover { filter: brightness(1.05); }
+      .btn.ghost { background: transparent; }
+      .btn:disabled { opacity: 0.45; cursor: default; }
+
+      .boards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.85rem;
+        padding-top: 1.15rem;
+      }
+      .board, .chart-panel, .panel, .side-card {
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 16px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.04);
+      }
+      .board {
+        text-align: left;
+        padding: 1.05rem 1.15rem 0.95rem;
+        color: var(--text);
+      }
+      .board:hover { background: #fafafa; }
+      .board.is-on,
+      .board.is-on:hover {
+        background: #111;
+        color: #fff;
+        border-color: #111;
+        box-shadow: none;
+      }
+      .board.is-on .kicker { color: #ffb3c2; }
+      .board.is-on .pair-title,
+      .board.is-on .pair-title span,
+      .board.is-on .rate,
+      .board.is-on .won { color: #fff; }
+      .board.is-on .unit { color: rgba(255, 255, 255, 0.9); }
+      .board.is-on .delta.flat { color: rgba(255, 255, 255, 0.82); }
+      .board.is-on .delta.up { color: #ff7a86; }
+      .board.is-on .delta.down { color: #8eb6ff; }
+      .chart-panel { margin-top: 0.85rem; padding: 0.85rem 1.05rem 0.7rem; }
+      .panel { padding: 1.05rem 1.1rem 1.15rem; }
+
+      .kicker {
+        margin: 0 0 0.28rem;
+        color: var(--accent);
+        font-family: var(--font);
+        font-size: 0.92rem;
+        font-weight: 750;
+        letter-spacing: 0.01em;
+      }
+      .pair-title {
+        margin: 0;
+        font-family: var(--font);
+        font-size: clamp(1.45rem, 2.4vw, 2rem);
+        font-weight: 800;
+        letter-spacing: -0.045em;
+        line-height: 1.15;
+        color: #161616;
+      }
+      .pair-title span {
+        margin-left: 0.4rem;
+        font-size: 1.05rem;
+        font-weight: 650;
+        letter-spacing: -0.03em;
+        color: #333;
+      }
+      .unit {
+        margin: 0.2rem 0 0.15rem;
+        font-size: 0.98rem;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+        color: #333;
+      }
+
+      .rate-row {
+        display: flex;
+        align-items: flex-end;
+        gap: 0.35rem;
+        margin: 0.2rem 0 0.35rem;
+      }
+      .rate {
+        font-family: var(--font);
+        font-weight: 760;
+        font-size: clamp(1.85rem, 3.4vw, 4.15rem);
+        letter-spacing: -0.04em;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      .won {
+        padding-bottom: 0.55rem;
+        color: var(--muted);
+        font-size: 1.35rem;
+      }
+      .delta {
+        margin: 0 0 0.85rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 550;
+      }
+      .delta.up { color: var(--up); }
+      .delta.down { color: var(--down); }
+      .delta.flat { color: var(--muted); }
+      .meta {
+        margin: 0;
+        color: var(--faint);
+        font-size: 0.86rem;
+      }
+      .source-banner {
+        margin: 0 0 1rem;
+        padding: 0.8rem 1rem;
+        border: 1px solid #f3c3ce;
+        background: #fff5f7;
+        color: #222;
+        font-size: 0.92rem;
+        line-height: 1.55;
+      }
+      .source-banner strong { color: var(--accent); }
+      .source-banner a { color: #1a56c4; }
+
+      .chart-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.8rem;
+        margin-bottom: 0.45rem;
+      }
+      .range-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.35rem;
+        width: min(100%, 22rem);
+        flex-shrink: 0;
+      }
+      .range-btn {
+        border: 1px solid #d5d5d5;
+        background: #fff;
+        color: #222;
+        border-radius: 999px;
+        padding: 0.38rem 0.4rem;
+        font-size: 0.86rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+        text-align: center;
+        white-space: nowrap;
+      }
+      .range-btn.is-on {
+        background: #111;
+        border-color: #111;
+        color: #fff;
+      }
+      .chart-wrap svg { width: 100%; height: 220px; display: block; }
+      .chart-label {
+        display: flex;
+        justify-content: space-between;
+        color: var(--faint);
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .legend {
+        display: flex;
+        gap: 0.85rem;
+        margin: 0 0 0.35rem;
+        color: #333;
+        font-size: 0.86rem;
+        font-weight: 700;
+      }
+      .legend i {
+        display: inline-block;
+        width: 0.7rem;
+        height: 0.7rem;
+        margin-right: 0.28rem;
+        border-radius: 99px;
+        vertical-align: -0.05em;
+      }
+      .legend .usd i { background: #222; }
+      .legend .eur i { background: #e1063a; }
+        min-height: 1.1rem;
+        color: var(--muted);
+        font-size: 0.8rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .pairs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.4rem;
+        margin-top: 0.35rem;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-areas: "code rate" "name delta";
+        gap: 0.1rem 0.8rem;
+        width: 100%;
+        text-align: left;
+        padding: 0.85rem 0.2rem;
+        border: 0;
+        border-top: 1px solid var(--line);
+        background: transparent;
+      }
+      .pair:hover { background: #f6f6f6; }
+      .pair.is-on,
+      .pair.is-on:hover {
+        background: #111;
+        color: #fff;
+        box-shadow: none;
+      }
+      .pair.is-on .pair-name { color: rgba(255, 255, 255, 0.68); }
+      .pair.is-on .pair-delta.up { color: #ff7a86; }
+      .pair.is-on .pair-delta.down { color: #8eb6ff; }
+      .pair-code { grid-area: code; font-weight: 650; letter-spacing: -0.02em; }
+      .pair-name { grid-area: name; color: var(--faint); font-size: 0.8rem; }
+      .pair-rate {
+        grid-area: rate;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        justify-self: end;
+      }
+      .pair-delta {
+        grid-area: delta;
+        justify-self: end;
+        font-size: 0.78rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .desk {
+        margin: 1rem 0 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        align-items: stretch;
+      }
+      .desk h2 {
+        margin: 0 0 0.35rem;
+        font-size: 1.25rem;
+        letter-spacing: -0.03em;
+      }
+      .lede { margin: 0 0 1rem; color: var(--muted); font-size: 0.92rem; }
+
+      .alert-form {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.7rem;
+      }
+      .field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+      .field.wide { grid-column: 1 / -1; }
+      .field label { color: var(--faint); font-size: 0.78rem; }
+      .field input, .field select {
+        width: 100%;
+        height: 46px;
+        min-width: 0;
+        box-sizing: border-box;
+        background: #fff;
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+        padding: 0 0.75rem;
+        color: #222;
+      }
+      #pairPick {
+        background-color: #111;
+        color: #fff;
+        color-scheme: dark;
+      }
+      #pairPick option {
+        background-color: #000;
+        color: #fff;
+      }
+      .form-actions {
+        grid-column: 1 / -1;
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+      }
+
+      .alert-list, .log-list { list-style: none; margin: 0.9rem 0 0; padding: 0; }
+      .alert {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.8rem;
+        padding: 0.85rem 0;
+        border-top: 1px solid var(--line);
+      }
+      .alert.is-hit strong { color: var(--warm); }
+      .alert p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.86rem; }
+      .alert-actions { display: flex; gap: 0.4rem; align-items: flex-start; flex-shrink: 0; }
+      .tag {
+        display: inline-block;
+        margin-right: 0.35rem;
+        padding: 0.05rem 0.4rem;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        letter-spacing: 0;
+        color: #fff;
+        background: var(--accent);
+        vertical-align: 1px;
+      }
+      .tag.hit { background: #111; color: #fff; }
+      .empty {
+        color: var(--faint);
+        border-top: 1px solid var(--line);
+        padding-top: 0.9rem;
+        font-size: 0.9rem;
+      }
+
+      .side-card {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 1rem 1rem 0.9rem;
+        background: var(--panel);
+      }
+      .side-card h3 { margin: 0 0 0.4rem; font-size: 0.95rem; }
+      .side-card p { margin: 0.35rem 0; color: var(--muted); font-size: 0.86rem; }
+      .key-row { display: flex; gap: 0.45rem; margin-top: 0.55rem; }
+      .key-row input {
+        flex: 1;
+        min-width: 0;
+        background: #fff;
+        border: 1px solid var(--line-strong);
+        color: #222;
+        border-radius: 10px;
+        padding: 0.6rem 0.7rem;
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        margin-top: 0.8rem;
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+
+      .status-stack {
+        position: fixed;
+        right: 1.15rem;
+        bottom: 1.15rem;
+        width: min(340px, calc(100% - 1.6rem));
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+        z-index: 20;
+      }
+      .status-win {
+        border-radius: 16px;
+        padding: 0.85rem 0.9rem 0.8rem;
+        background: rgba(244, 247, 251, 0.96);
+        color: #0b1220;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38);
+        animation: statusIn 0.28s ease;
+      }
+      .status-win header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.35rem;
+      }
+      .status-brand {
+        font-family: var(--display);
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        font-size: 0.72rem;
+        color: var(--accent);
+      }
+      .status-close {
+        border: 0;
+        background: transparent;
+        color: #5c6b80;
+        padding: 0 0.15rem;
+        font-size: 1rem;
+        line-height: 1;
+      }
+      .status-win strong {
+        display: block;
+        font-size: 1rem;
+        letter-spacing: -0.02em;
+      }
+      .status-win p { margin: 0.2rem 0 0; color: #3d4b60; font-size: 0.88rem; }
+      .status-win.is-hit { box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38), inset 3px 0 0 #e7a56a; }
+      @keyframes statusIn {
+        from { transform: translateY(10px); opacity: 0; }
+        to { transform: none; opacity: 1; }
+      }
+
+      footer.note {
+        width: min(var(--max), calc(100% - 2.5rem));
+        margin: 0 auto 2rem;
+        color: var(--faint);
+        font-size: 0.78rem;
+      }
+      footer.note a { color: var(--muted); }
+
+      @media (max-width: 860px) {
+        .desk, .pairs { grid-template-columns: 1fr; }
+        .chart-head { align-items: flex-start; flex-direction: column; }
+        header.top { align-items: flex-start; flex-direction: column; }
+      }
+      @media (max-width: 560px) {
+        .boards, .alert-form { grid-template-columns: 1fr; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .status-win { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="brand">
+          <a href="https://www.atec.kr/atec/main/main.html" target="_blank" rel="noreferrer">
+            <img class="atec-logo" src="https://www.atec.kr/assets/images/main/logo.png" alt="ATEC 에이텍" />
+          </a>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <span class="brand-tool">환율 감시</span>
+        </div>
+        <div class="top-actions">
+          <p class="pill" id="sessionPill"><span class="dot" id="sessionDot"></span><span id="sessionText">신한은행 고시 연결 중</span></p>
+          <button type="button" class="btn" id="notifyBtn">알림 허용</button>
+        </div>
+      </header>
+
+      <p class="source-banner">
+        <strong>기준은 신한은행 고시 매매기준율입니다.</strong>
+        현금으로 사고팔 때 환율이 아니라, 신한은행 환율조회에 고시된 매매기준율입니다. 엔은 100엔 기준입니다.
+        <a href="https://bank.shinhan.com/rib/easy/index.jsp#210501000000" target="_blank" rel="noreferrer">신한은행 환율조회</a>
+      </p>
+
+      <section class="boards" id="boards">
+        <button type="button" class="board is-on" data-pair="USD" id="boardUSD">
+          <p class="kicker">USD/KRW</p>
+          <h1 class="pair-title">미국 달러 <span>1달러</span></h1>
+          <div class="rate-row">
+            <div class="rate" id="usdRate">—</div>
+            <div class="won">원</div>
+          </div>
+          <p class="delta flat" id="usdDelta">신한은행 고시환율을 불러오는 중입니다.</p>
+        </button>
+        <button type="button" class="board" data-pair="EUR" id="boardEUR">
+          <p class="kicker">EUR/KRW</p>
+          <h1 class="pair-title">유로 <span>1유로</span></h1>
+          <div class="rate-row">
+            <div class="rate" id="eurRate">—</div>
+            <div class="won">원</div>
+          </div>
+          <p class="delta flat" id="eurDelta">신한은행 고시환율을 불러오는 중입니다.</p>
+        </button>
+      </section>
+      <section class="desk">
+        <div class="panel">
+          <h2>감시 환율</h2>
+          <p class="lede">올라서 닿을 때, 또는 내려서 닿을 때를 정해 두세요. 그 값을 지나가는 순간 한 번 알려줍니다.</p>
+          <form class="alert-form" id="alertForm">
+            <div class="field">
+              <label for="pairPick">통화</label>
+              <select id="pairPick" name="pair"></select>
+            </div>
+            <div class="field">
+              <label for="direction">조건</label>
+              <select id="direction" name="direction">
+                <option value="above">이 값 이상으로</option>
+                <option value="below">이 값 이하로</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="target">목표 환율 (원)</label>
+              <input id="target" name="target" type="number" inputmode="decimal" min="0" step="0.01" required placeholder="1350" />
+            </div>
+            <div class="field wide">
+              <label for="note">메모 (선택)</label>
+              <input id="note" name="note" type="text" maxlength="40" placeholder="예: 달러 매도 검토" />
+            </div>
+            <div class="form-actions">
+              <button class="btn primary" type="submit">감시 시작</button>
+              <button class="btn ghost" type="button" id="testBtn">시험 알림</button>
+            </div>
+          </form>
+          <ul class="alert-list" id="alertList"></ul>
+        </div>
+
+        <aside class="side-card">
+          <h3>이 화면을 켜 두세요</h3>
+          <p>알림은 이 탭이 열려 있는 동안 갑니다. 브라우저를 완전히 닫으면 멈춥니다.</p>
+          <p id="countdown">갱신 대기</p>
+          <label class="check">
+            <input type="checkbox" id="soundToggle" checked />
+            닿으면 소리도 내기
+          </label>
+          <h3 style="margin-top: 1.1rem">도달 기록</h3>
+          <ul class="log-list" id="logList"></ul>
+        </aside>
+      </section>
+      <section class="chart-panel">
+        <div class="chart-head">
+          <p class="meta" id="focusMeta"></p>
+          <div class="range-row" id="rangeRow" role="group" aria-label="차트 기간">
+            <button type="button" class="range-btn" data-range="3">최근 3개월</button>
+            <button type="button" class="range-btn" data-range="12">최근 1년</button>
+            <button type="button" class="range-btn is-on" data-range="15">최근 1년 3개월</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <p id="hoverTip">최근 1년</p>
+          <p class="legend" id="chartLegend"><span class="usd"><i></i>달러</span><span class="eur"><i></i>유로</span></p>
+          <svg id="chart" role="img" aria-label="1년 3개월 신한은행 고시 매매기준율"></svg>
+          <div class="chart-label"><span id="chartStart"></span><span id="chartEnd"></span></div>
+        </div>
+        <div class="pairs" id="pairList" role="listbox" aria-label="다른 통화"></div>
+      </section>
+    </div>
+
+    <footer class="note">
+      시세 출처: 신한은행 고시 매매기준율.
+      <a href="https://bank.shinhan.com/rib/easy/index.jsp#210501000000" target="_blank" rel="noreferrer">신한은행 환율조회</a>
+    </footer>
+    <div class="status-stack" id="statusStack" aria-live="assertive"></div>
+
+    <script>
+      const STORE = "fx-watch-v1";
+      const POLL_MS = 60_000;
+      // GitHub Pages 등 서버가 없는 주소에서는 자동 수집된 rates.json / history.json을 읽습니다.
+      const STATIC_SITE = location.hostname.endsWith(".github.io");
+      const RATES_URL = STATIC_SITE ? "rates.json" : "/rates";
+      const HISTORY_URL = STATIC_SITE ? "history.json" : "/history";
+
+      const PAIRS = [
+        { id: "USD", code: "USD/KRW", name: "미국 달러", per: "1달러" },
+        { id: "EUR", code: "EUR/KRW", name: "유로", per: "1유로" },
+        { id: "JPY", code: "JPY/KRW", name: "일본 엔", per: "100엔" },
+        { id: "CNY", code: "CNY/KRW", name: "중국 위안", per: "1위안" },
+        { id: "GBP", code: "GBP/KRW", name: "영국 파운드", per: "1파운드" },
+      ];
+
+      const saved = load();
+      const state = {
+        focus: saved.focus || "USD",
+        alerts: saved.alerts || [],
+        log: saved.log || [],
+        prevRates: saved.prevRates || {},
+        sound: saved.sound !== false,
+        ticks: [],
+        live: null,
+        daily: [],
+        spanReady: false,
+        spanPending: 0,
+        spanError: "",
+        rangeMonths: [3, 12, 15].includes(saved.rangeMonths) ? saved.rangeMonths : 12,
+        delaySec: 900,
+        error: "",
+        nextPollAt: 0,
+      };
+
+      const els = {
+        sessionDot: document.getElementById("sessionDot"),
+        sessionText: document.getElementById("sessionText"),
+        notifyBtn: document.getElementById("notifyBtn"),
+        usdRate: document.getElementById("usdRate"),
+        eurRate: document.getElementById("eurRate"),
+        usdDelta: document.getElementById("usdDelta"),
+        eurDelta: document.getElementById("eurDelta"),
+        boardUSD: document.getElementById("boardUSD"),
+        boardEUR: document.getElementById("boardEUR"),
+        focusMeta: document.getElementById("focusMeta"),
+        rangeRow: document.getElementById("rangeRow"),
+        hoverTip: document.getElementById("hoverTip"),
+        chartLegend: document.getElementById("chartLegend"),
+        chart: document.getElementById("chart"),
+        chartStart: document.getElementById("chartStart"),
+        chartEnd: document.getElementById("chartEnd"),
+        pairList: document.getElementById("pairList"),
+        pairPick: document.getElementById("pairPick"),
+        alertForm: document.getElementById("alertForm"),
+        alertList: document.getElementById("alertList"),
+        logList: document.getElementById("logList"),
+        target: document.getElementById("target"),
+        note: document.getElementById("note"),
+        direction: document.getElementById("direction"),
+        testBtn: document.getElementById("testBtn"),
+        soundToggle: document.getElementById("soundToggle"),
+        countdown: document.getElementById("countdown"),
+        statusStack: document.getElementById("statusStack"),
+      };
+
+      els.soundToggle.checked = state.sound;
+      PAIRS.forEach((pair) => {
+        const option = document.createElement("option");
+        option.value = pair.id;
+        option.textContent = `${pair.code} · ${pair.per}`;
+        els.pairPick.appendChild(option);
+      });
+      els.pairPick.value = state.focus;
+
+      function load() {
+        try {
+          return JSON.parse(localStorage.getItem(STORE)) || {};
+        } catch {
+          return {};
+        }
+      }
+
+      function persist() {
+        const ticks = state.ticks.slice(-240);
+        localStorage.setItem(
+          STORE,
+          JSON.stringify({
+            focus: state.focus,
+            alerts: state.alerts,
+            log: state.log.slice(0, 12),
+            prevRates: state.prevRates,
+            sound: state.sound,
+            rangeMonths: state.rangeMonths,
+            ticks,
+          })
+        );
+      }
+
+      function pairOf(id) {
+        return PAIRS.find((pair) => pair.id === id) || PAIRS[0];
+      }
+
+      function money(value) {
+        if (value == null || Number.isNaN(value)) return "—";
+        return new Intl.NumberFormat("ko-KR", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(value);
+      }
+
+      function seoul(time) {
+        return new Intl.DateTimeFormat("ko-KR", {
+          timeZone: "Asia/Seoul",
+          month: "numeric",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        }).format(new Date(time));
+      }
+
+      function signed(value) {
+        const abs = money(Math.abs(value));
+        if (value > 0.005) return { text: `+${abs}`, cls: "up" };
+        if (value < -0.005) return { text: `-${abs}`, cls: "down" };
+        return { text: "0.00", cls: "flat" };
+      }
+
+      function dayBefore(id) {
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+        const rows = state.daily.filter((row) => row.rates[id] != null && row.date < today);
+        if (!rows.length) return null;
+        return rows[rows.length - 1].rates[id];
+      }
+
+      const SIDE = PAIRS.filter((pair) => pair.id !== "USD" && pair.id !== "EUR");
+
+      function renderPairs() {
+        els.pairList.innerHTML = SIDE.map((pair) => {
+          const rate = state.live?.rates[pair.id];
+          const base = dayBefore(pair.id);
+          const delta = rate != null && base != null ? signed(rate - base) : null;
+          return `<button type="button" class="pair${pair.id === state.focus ? " is-on" : ""}" data-pair="${pair.id}" role="option" aria-selected="${pair.id === state.focus}">
+            <span class="pair-code">${pair.code}</span>
+            <span class="pair-name">${pair.name} · ${pair.per}</span>
+            <span class="pair-rate">${money(rate)}</span>
+            <span class="pair-delta ${delta ? delta.cls : ""}">${delta ? `${delta.text}원` : ""}</span>
+          </button>`;
+        }).join("");
+      }
+
+      function paintBoard(id, rateEl, deltaEl, boardEl) {
+        const rate = state.live?.rates[id];
+        const base = dayBefore(id);
+        rateEl.textContent = money(rate);
+        boardEl.classList.toggle("is-on", state.focus === id);
+        if (rate == null) {
+          deltaEl.className = "delta flat";
+          deltaEl.textContent = state.error || "신한은행 고시환율을 불러오는 중입니다.";
+          return;
+        }
+        if (base == null) {
+          deltaEl.className = "delta flat";
+          deltaEl.textContent = state.live?.round
+            ? `신한은행 매매기준율 · ${state.live.round}회차`
+            : "신한은행 매매기준율";
+          return;
+        }
+        const diff = rate - base;
+        const pct = (diff / base) * 100;
+        const tone = signed(diff);
+        deltaEl.className = `delta ${tone.cls}`;
+        deltaEl.textContent = `전일 대비 ${tone.text}원 · ${pct > 0 ? "+" : ""}${pct.toFixed(2)}%`;
+      }
+
+      function renderFocus() {
+        paintBoard("USD", els.usdRate, els.usdDelta, els.boardUSD);
+        paintBoard("EUR", els.eurRate, els.eurDelta, els.boardEUR);
+        const pair = pairOf(state.focus);
+        const rate = state.live?.rates[pair.id];
+        const bits = ["신한은행 고시 매매기준율"];
+        if (state.live?.round) bits.push(`${state.live.round}회차`);
+        if (state.live?.postedAt) bits.push(`고시 시각 ${seoul(state.live.postedAt)}`);
+        if (state.live?.fetchedAt) bits.push(`받은 시각 ${seoul(state.live.fetchedAt)}`);
+        if (state.error) bits.push(state.error);
+        els.focusMeta.textContent = bits.join(" · ");
+        const titleRate = rate != null ? `${money(rate)} ${pair.code}` : "환율 감시";
+        const unread = state.alerts.some((alert) => alert.triggeredAt && !alert.acked);
+        document.title = unread ? `● ${titleRate}` : titleRate;
+      }
+
+      function rangeLabel(months) {
+        if (months === 3) return "최근 3개월";
+        if (months === 12) return "최근 1년";
+        return "최근 1년 3개월";
+      }
+
+      function rangeStart(months) {
+        const start = new Date();
+        start.setMonth(start.getMonth() - months);
+        const month = String(start.getMonth() + 1).padStart(2, "0");
+        const day = String(start.getDate()).padStart(2, "0");
+        return `${start.getFullYear()}-${month}-${day}`;
+      }
+
+      function chartPoints(id) {
+        const start = rangeStart(state.rangeMonths);
+        return state.daily
+          .filter((row) => row.date >= start && row.rates && row.rates[id] != null)
+          .map((row) => ({ label: row.date.slice(2).replace(/-/g, "/"), value: row.rates[id] }));
+      }
+
+      function pairedPoints() {
+        const start = rangeStart(state.rangeMonths);
+        return state.daily
+          .filter((row) => row.date >= start && row.rates && (row.rates.USD != null || row.rates.EUR != null))
+          .map((row) => ({
+            label: row.date.slice(2).replace(/-/g, "/"),
+            usd: row.rates.USD,
+            eur: row.rates.EUR,
+          }));
+      }
+
+      function renderChart() {
+        paintRanges();
+        const dual = state.focus === "USD" || state.focus === "EUR";
+        const points = dual ? pairedPoints() : chartPoints(state.focus);
+        const svg = els.chart;
+        const width = Math.max(320, svg.clientWidth || 640);
+        const height = 220;
+        svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        const label = rangeLabel(state.rangeMonths);
+        svg.setAttribute("aria-label", `${label} 신한은행 고시 매매기준율`);
+        els.chartLegend.hidden = !dual;
+        if (points.length < 2) {
+          svg.innerHTML = "";
+          els.chartStart.textContent = "";
+          els.chartEnd.textContent = "";
+          els.hoverTip.textContent = state.spanError
+            ? state.spanError
+            : state.spanPending
+              ? `${label} 고시를 불러오는 중입니다. ${state.spanPending}일 남음`
+              : `${label} 신한은행 고시를 불러오는 중입니다.`;
+          return;
+        }
+        const pad = { l: 6, r: 6, t: 16, b: 8 };
+        const values = dual
+          ? points.flatMap((point) => [point.usd, point.eur]).filter((value) => value != null)
+          : points.map((point) => point.value);
+        const min = Math.min(...values);
+        const max = Math.max(...values);
+        const span = max - min || 1;
+        const innerW = width - pad.l - pad.r;
+        const innerH = height - pad.t - pad.b;
+        const yOf = (value) => pad.t + (1 - (value - min) / span) * innerH;
+        const coords = points.map((point, index) => {
+          const x = pad.l + (index / (points.length - 1)) * innerW;
+          return { ...point, x, y: dual ? yOf(point.usd ?? point.eur) : yOf(point.value) };
+        });
+        const lineFor = (key, color) => {
+          const usable = coords.filter((point) => point[key] != null);
+          if (usable.length < 2) return "";
+          const line = usable
+            .map((point, index) => `${index ? "L" : "M"}${point.x.toFixed(1)},${yOf(point[key]).toFixed(1)}`)
+            .join(" ");
+          const last = usable[usable.length - 1];
+          return `<path d="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+            <circle cx="${last.x}" cy="${yOf(last[key])}" r="3.5" fill="${color}"></circle>`;
+        };
+        const singleUp = !dual && coords[coords.length - 1].value >= coords[0].value;
+        const singleStroke = singleUp ? "#e10600" : "#1a56c4";
+        svg.innerHTML = dual
+          ? `${lineFor("usd", "#222")}${lineFor("eur", "#e1063a")}
+            <text x="${pad.l}" y="12" fill="#666" font-size="11">${money(max)}</text>
+            <text x="${pad.l}" y="${height - 10}" fill="#888" font-size="11">${money(min)}</text>`
+          : `${lineFor("value", singleStroke)}
+            <text x="${pad.l}" y="12" fill="#666" font-size="11">${money(max)}</text>
+            <text x="${pad.l}" y="${height - 10}" fill="#888" font-size="11">${money(min)}</text>`;
+        svg._coords = coords;
+        svg._dual = dual;
+        els.chartStart.textContent = points[0].label;
+        els.chartEnd.textContent = points[points.length - 1].label;
+        els.hoverTip.textContent = state.spanReady
+          ? dual
+            ? `달러 · 유로 · ${label} · 선 위에 올리면 그날 매매기준율`
+            : `${pairOf(state.focus).code} · ${label} · 선 위에 올리면 그날 매매기준율`
+          : `${label} 고시를 불러오는 중입니다. ${state.spanPending}일 남음`;
+        paintRanges();
+      }
+
+      function paintRanges() {
+        els.rangeRow.querySelectorAll("[data-range]").forEach((button) => {
+          button.classList.toggle("is-on", Number(button.dataset.range) === state.rangeMonths);
+        });
+      }
+
+      function gapText(alert, rate) {
+        if (rate == null) return "시세 대기";
+        const diff = rate - alert.target;
+        if (alert.direction === "above") {
+          return diff >= 0 ? "지금 목표 위에 있습니다" : `목표까지 ${money(Math.abs(diff))}원`;
+        }
+        return diff <= 0 ? "지금 목표 아래에 있습니다" : `목표까지 ${money(diff)}원`;
+      }
+
+      function renderAlerts() {
+        if (!state.alerts.length) {
+          els.alertList.innerHTML = `<li class="empty">아직 감시가 없습니다. 위에 목표 환율을 넣고 시작하세요.</li>`;
+        } else {
+          els.alertList.innerHTML = state.alerts
+            .map((alert) => {
+              const pair = pairOf(alert.pairId);
+              const rate = state.live?.rates[alert.pairId];
+              const hit = Boolean(alert.triggeredAt) && !alert.armed;
+              const way = alert.direction === "above" ? "이상" : "이하";
+              const when = hit ? ` · ${seoul(alert.triggeredAt)} 도달` : "";
+              const note = alert.note ? ` · ${escapeHtml(alert.note)}` : "";
+              return `<li class="alert${hit ? " is-hit" : ""}">
+                <div>
+                  <strong><span class="tag${hit ? " hit" : ""}">${hit ? "도달" : "감시 중"}</span>${pair.code}</strong>
+                  <p>${pair.per} ${money(alert.target)}원 ${way}${when}${note}</p>
+                  <p>${gapText(alert, rate)}</p>
+                </div>
+                <div class="alert-actions">
+                  ${hit ? `<button type="button" class="btn" data-arm="${alert.id}">다시 감시</button>` : ""}
+                  <button type="button" class="btn ghost" data-drop="${alert.id}">지우기</button>
+                </div>
+              </li>`;
+            })
+            .join("");
+        }
+        if (!state.log.length) {
+          els.logList.innerHTML = `<li class="empty">아직 도달한 알림이 없습니다.</li>`;
+          return;
+        }
+        els.logList.innerHTML = state.log
+          .map((item) => {
+            const pair = pairOf(item.pairId);
+            const way = item.direction === "above" ? "이상" : "이하";
+            return `<li class="alert"><div><strong>${pair.code}</strong><p>${seoul(item.at)} · ${money(item.rate)}원 (${money(item.target)}원 ${way})</p></div></li>`;
+          })
+          .join("");
+      }
+
+      function render() {
+        renderPairs();
+        renderFocus();
+        renderChart();
+        renderAlerts();
+        paintSession();
+      }
+
+      function paintSession() {
+        els.sessionDot.className = state.live ? "dot on" : "dot";
+        if (!state.live) {
+          els.sessionText.textContent = state.error ? "고시 오류" : "신한은행 고시 연결 중";
+          return;
+        }
+        els.sessionText.textContent = state.live.round
+          ? `신한은행 ${state.live.round}회차`
+          : "신한은행 고시";
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, (char) => ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        }[char]));
+      }
+
+      async function fetchBoard() {
+        const response = await fetch(`${RATES_URL}?t=${Date.now()}`, { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok || data.rates?.USD == null) {
+          throw new Error(data.message || "신한은행 고시환율을 받지 못했습니다.");
+        }
+        return data;
+      }
+
+      async function poll() {
+        state.nextPollAt = Date.now() + POLL_MS;
+        try {
+          const data = await fetchBoard();
+          const nowRates = data.rates;
+          if (nowRates.USD == null) throw new Error("신한은행 달러 매매기준율이 비어 있습니다.");
+          checkAlerts(state.prevRates, nowRates);
+          state.prevRates = nowRates;
+          state.error = "";
+          state.daily = Array.isArray(data.history) ? data.history : [];
+          state.spanReady = data.spanReady === true;
+          state.spanPending = data.spanPending || 0;
+          state.spanError = data.spanError || "";
+          state.live = {
+            rates: nowRates,
+            round: data.round,
+            postedAt: data.postedAt,
+            fetchedAt: data.fetchedAt || Date.now(),
+          };
+          state.ticks.push({ at: Date.now(), rates: nowRates });
+          state.ticks = state.ticks.slice(-240);
+          persist();
+        } catch (error) {
+          state.error = error.message || "신한은행 고시환율을 받지 못했습니다.";
+        }
+        render();
+      }
+
+      function met(rate, alert) {
+        return alert.direction === "above" ? rate >= alert.target : rate <= alert.target;
+      }
+
+      function checkAlerts(prev, now) {
+        const fired = [];
+        state.alerts.forEach((alert) => {
+          const before = prev[alert.pairId];
+          const after = now[alert.pairId];
+          if (!alert.armed || before == null || after == null) return;
+          if (!met(before, alert) && met(after, alert)) {
+            alert.armed = false;
+            alert.triggeredAt = Date.now();
+            alert.acked = false;
+            fired.push({ alert, rate: after });
+          }
+        });
+        if (!fired.length) return;
+        fired.forEach(({ alert, rate }) => {
+          state.log.unshift({
+            at: alert.triggeredAt,
+            pairId: alert.pairId,
+            direction: alert.direction,
+            target: alert.target,
+            rate,
+          });
+        });
+        state.log = state.log.slice(0, 12);
+        announce(fired);
+      }
+
+      function announce(fired) {
+        if (state.sound) chime();
+        fired.slice(0, 3).forEach(({ alert, rate }) => {
+          const item = pairOf(alert.pairId);
+          const itemWay = alert.direction === "above" ? "이상으로 올라왔습니다" : "이하로 내려왔습니다";
+          openStatus({
+            title: `${item.code}  ${money(rate)}원`,
+            body: `${item.per} 기준 ${money(alert.target)}원 ${itemWay}.`,
+            sticky: true,
+            hit: true,
+          });
+          pushWindows(`${item.code} ${money(rate)}원`, `설정한 ${money(alert.target)}원에 닿았습니다.`);
+        });
+      }
+
+      let audioCtx;
+      function chime() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(784, now);
+        osc.frequency.exponentialRampToValueAtTime(1174, now + 0.09);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.07, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.56);
+      }
+
+      function openStatus({ title, body, sticky, hit }) {
+        const card = document.createElement("article");
+        card.className = `status-win${hit ? " is-hit" : ""}`;
+        card.innerHTML = `<header><span class="status-brand">ATEC</span><button type="button" class="status-close" aria-label="닫기">×</button></header><strong></strong><p></p>`;
+        card.querySelector("strong").textContent = title;
+        card.querySelector("p").textContent = body;
+        const close = () => card.remove();
+        card.querySelector(".status-close").addEventListener("click", close);
+        els.statusStack.appendChild(card);
+        if (!sticky) setTimeout(close, 6000);
+      }
+
+      function pushWindows(title, body) {
+        if (STATIC_SITE) {
+          if (window.Notification && Notification.permission === "granted") new Notification(title, { body });
+          return;
+        }
+        fetch("/notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, body }),
+        })
+          .then((response) => response.json())
+          .then((data) => {
+            if (data && data.local === false && window.Notification && Notification.permission === "granted") {
+              new Notification(title, { body });
+            }
+          })
+          .catch(() => {
+            if (window.Notification && Notification.permission === "granted") {
+              new Notification(title, { body });
+            }
+          });
+      }
+
+      function selectPair(id) {
+        state.focus = id;
+        els.pairPick.value = id;
+        const rate = state.live?.rates[id];
+        if (rate != null && document.activeElement !== els.target) {
+          els.target.placeholder = money(rate);
+        }
+        persist();
+        render();
+      }
+
+      document.getElementById("boards").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-pair]");
+        if (button) selectPair(button.dataset.pair);
+      });
+
+      els.rangeRow.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-range]");
+        if (!button) return;
+        state.rangeMonths = Number(button.dataset.range);
+        persist();
+        renderChart();
+      });
+
+      els.pairList.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-pair]");
+        if (button) selectPair(button.dataset.pair);
+      });
+
+      els.chart.addEventListener("pointermove", (event) => {
+        const coords = els.chart._coords;
+        if (!coords?.length) return;
+        const rect = els.chart.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / rect.width) * (els.chart.viewBox.baseVal.width || rect.width);
+        let nearest = coords[0];
+        coords.forEach((point) => {
+          if (Math.abs(point.x - x) < Math.abs(nearest.x - x)) nearest = point;
+        });
+        els.hoverTip.textContent = els.chart._dual
+          ? `${nearest.label} · 달러 ${money(nearest.usd)}원 · 유로 ${money(nearest.eur)}원`
+          : `${nearest.label} · ${money(nearest.value)}원`;
+      });
+
+      els.alertForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const target = Number(els.target.value);
+        if (!target || target <= 0) return;
+        state.alerts.unshift({
+          id: crypto.randomUUID(),
+          pairId: els.pairPick.value,
+          direction: els.direction.value,
+          target,
+          note: els.note.value.trim(),
+          armed: true,
+          triggeredAt: null,
+          acked: true,
+        });
+        els.note.value = "";
+        persist();
+        renderAlerts();
+        const pair = pairOf(els.pairPick.value);
+        const way = els.direction.value === "above" ? "이상" : "이하";
+        openStatus({
+          title: "감시를 시작했습니다",
+          body: `${pair.code} ${money(target)}원 ${way}`,
+        });
+      });
+
+      els.alertList.addEventListener("click", (event) => {
+        const drop = event.target.closest("[data-drop]");
+        const arm = event.target.closest("[data-arm]");
+        if (drop) state.alerts = state.alerts.filter((alert) => alert.id !== drop.dataset.drop);
+        if (arm) {
+          const alert = state.alerts.find((item) => item.id === arm.dataset.arm);
+          if (alert) {
+            alert.armed = true;
+            alert.acked = true;
+          }
+        }
+        if (drop || arm) {
+          persist();
+          render();
+        }
+      });
+
+      els.testBtn.addEventListener("click", async () => {
+        await enableNotify();
+        if (state.sound) chime();
+        openStatus({
+          title: "USD/KRW  시험",
+          body: "목표 환율에 닿으면 이 상태창과 윈도우 알림으로 알려줍니다.",
+          sticky: true,
+          hit: true,
+        });
+        pushWindows("ATEC 환율", "목표 환율에 닿으면 이렇게 알려줍니다.");
+      });
+
+      els.soundToggle.addEventListener("change", () => {
+        state.sound = els.soundToggle.checked;
+        persist();
+      });
+
+      async function enableNotify() {
+        if (!window.Notification) {
+          openStatus({ title: "이 브라우저는 알림을 지원하지 않습니다", body: "화면 상태창과 소리만 사용합니다." });
+          return;
+        }
+        if (Notification.permission === "default") await Notification.requestPermission();
+        paintNotify();
+      }
+
+      function paintNotify() {
+        if (!window.Notification) return;
+        if (Notification.permission === "granted") {
+          els.notifyBtn.textContent = "알림 켜짐";
+          els.notifyBtn.disabled = true;
+        } else if (Notification.permission === "denied") {
+          els.notifyBtn.textContent = "알림이 꺼져 있음";
+        } else {
+          els.notifyBtn.textContent = "알림 허용";
+        }
+      }
+
+      els.notifyBtn.addEventListener("click", enableNotify);
+
+      setInterval(() => {
+        if (!state.nextPollAt) return;
+        const sec = Math.max(0, Math.ceil((state.nextPollAt - Date.now()) / 1000));
+        els.countdown.textContent = sec ? `${sec}초 뒤 다시 확인` : "시세 확인 중";
+      }, 1000);
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && Date.now() >= state.nextPollAt) poll();
+      });
+
+      async function watchSpan() {
+        try {
+          const response = await fetch(`${HISTORY_URL}?t=${Date.now()}`, { cache: "no-store" });
+          const data = await response.json();
+          state.daily = Array.isArray(data.history) ? data.history : state.daily;
+          state.spanReady = data.spanReady === true;
+          state.spanPending = data.spanPending || 0;
+          state.spanError = data.spanError || "";
+          render();
+        } catch (error) {
+          state.spanError = "1년 3개월 고시를 아직 받지 못했습니다.";
+        }
+        if (!state.spanReady) setTimeout(watchSpan, 4000);
+      }
+
+      paintNotify();
+      render();
+      watchSpan();
+      poll();
+      setInterval(poll, POLL_MS);
+      window.addEventListener("resize", renderChart);
+    </script>
+  </body>
+</html>
