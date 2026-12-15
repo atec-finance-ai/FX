@@ -65,6 +65,7 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             git commit -m "환율 갱신 $(date '+%Y-%m-%d %H:%M')"
+            git pull --rebase --autostash -q origin main || true
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
