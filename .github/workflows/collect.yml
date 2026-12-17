@@ -1,8 +1,8 @@
 name: 신한은행 고시환율 수집
 
 # GitHub 예약 실행(cron)은 자주 건너뛰거나 늦어서,
-# 한 번 수집이 끝나면 약 1분 뒤 스스로 다음 수집을 다시 부릅니다(근무시간에만).
-# 예약 실행은 아침 시작과, 이어달리기가 끊겼을 때 다시 살리는 용도입니다.
+# 한 번 수집이 끝나면 스스로 다음 수집을 다시 부릅니다(근무시간 약 1분, 밤·주말 약 5분 간격).
+# 예약 실행은 이어달리기가 끊겼을 때 다시 살리는 예비 용도입니다.
 on:
   schedule:
     # 정각은 GitHub가 자주 건너뛰어 3분·13분…처럼 비껴서 10분마다 시도 (UTC 기준, 한국 08:33~)
@@ -82,10 +82,12 @@ jobs:
         if: steps.save.outputs.changed == 'true' || github.event_name != 'workflow_dispatch'
         uses: actions/deploy-pages@v4
 
-      - name: 1분 뒤 다음 수집 부르기
-        if: always() && steps.hours.outputs.open == 'true'
+      # 밤·주말에도 이어달리기를 끊지 않고 5분마다 대기만 해서,
+      # 아침 08:30이 되면 예약 실행(cron)을 기다리지 않고 바로 수집을 시작합니다.
+      - name: 다음 수집 부르기 (근무시간 1분, 그 외 5분 뒤)
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sleep 45
+          if [ "${{ steps.hours.outputs.open }}" = "true" ]; then sleep 45; else sleep 290; fi
           gh workflow run collect.yml -R "$GITHUB_REPOSITORY" --ref main
